@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VADOC Procurement BI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Spline+Sans+Mono:wght@400;500;600&display=swap">
+<style>
+__CSS__
+/* ---- final solution additions ---- */
+.rail{gap:2px 18px}
+.tab{font-size:14px}
+.stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bars{display:grid;gap:6px}
+.brow{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr) 128px;gap:12px;align-items:center;font-size:14px;padding:4px 6px;border-radius:6px;cursor:pointer;border:none;background:none;color:inherit;font:inherit;text-align:left;width:100%}
+.brow:hover{background:var(--wash)}
+.brow[aria-pressed="true"]{background:var(--spruce-wash)}
+.brow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .tr{height:16px;background:var(--wash);border-radius:4px;overflow:hidden}
+.brow .tr i{display:block;height:100%;background:var(--spruce);border-radius:4px}
+.brow.other .tr i{background:var(--old)}
+.brow .amt{font-family:var(--f-data);font-size:13px;text-align:right;white-space:nowrap}
+.brow .amt small{color:var(--ink-3);margin-left:6px}
+.tier{font-family:var(--f-data);font-size:11px;font-weight:600;padding:2px 7px;border-radius:3px;white-space:nowrap;display:inline-flex;gap:5px;align-items:center}
+.tier::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.tier.high{background:var(--amber-wash);color:var(--amber)}
+.tier.key{background:var(--spruce-wash);color:var(--spruce)}
+.tier.low{background:var(--wash);color:var(--ink-2)}
+.tier.none{background:transparent;color:var(--ink-3)}
+.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.tcard{background:var(--sheet);border-radius:10px;padding:16px 18px;display:grid;gap:6px;align-content:start;border-top:4px solid var(--old)}
+.tcard.high{border-top-color:var(--amber-fill)}
+.tcard.key{border-top-color:var(--spruce)}
+.tcard.none{border-top-color:var(--rule)}
+.tcard .v{font-family:var(--f-data);font-weight:600;font-size:26px;line-height:1.1}
+.tcard p{margin:0;font-size:13px;color:var(--ink-2)}
+.tcard b.t{font-size:15px}
+.side{display:grid;gap:10px;align-content:start}
+.side h4{margin:0;font-size:15px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kv div{background:var(--wash);border-radius:6px;padding:8px 10px;display:grid}
+.kv b{font-family:var(--f-data);font-size:16px}
+.kv span{font-size:12px;color:var(--ink-3)}
+td.v{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yes{color:var(--spruce);font-weight:600}
+.panel #sw-types .brow{grid-template-columns:minmax(0,170px) minmax(0,1fr) 64px}
+.note{font-size:13px;color:var(--ink-3);margin:0}
+.cov{font-size:11px}
+@media (max-width:820px){.tiers{grid-template-columns:repeat(2,minmax(0,1fr))}.brow{grid-template-columns:minmax(0,1fr) 110px}.brow .tr{grid-column:1/-1;grid-row:2}.stats.three{grid-template-columns:minmax(0,1fr)}.stats.three .stat{padding-left:0;border-left:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="fields">
+    <div><span class="label">Team</span><b>RED · Final solution</b></div>
+    <div><span class="label">Customer</span><b>DPS · VADOC (A711)</b></div>
+    <div><span class="label">Data</span><b id="f-rows">50,000 lines · 2 files</b></div>
+    <div><span class="label">Window</span><b id="f-win">FY2020 – FY2024</b></div>
+  </div>
+  <h1>Every dollar accounted for, every facility supplied.</h1>
+  <p class="lede">One self-service view of VADOC procurement: cleaned eVA data, the standard and compliance reports DPS asked for, vendor risk tiers, and a tested spend forecast. Everything on this page is computed live from all 50,000 order lines.</p>
+</header>
+
+<nav class="rail" aria-label="Sections">
+  <button class="tab" data-v="1" aria-current="step"><span class="n">01</span>Overview</button>
+  <button class="tab" data-v="2"><span class="n">02</span>Spend by category</button>
+  <button class="tab" data-v="3"><span class="n">03</span>SWAM compliance</button>
+  <button class="tab" data-v="4"><span class="n">04</span>Vendor risk</button>
+  <button class="tab" data-v="5"><span class="n">05</span>Forecast</button>
+  <button class="tab" data-v="6"><span class="n">06</span>Data quality</button>
+  <div class="go"><button class="btn" id="prev">Back</button><button class="btn primary" id="next">Next</button></div>
+</nav>
+
+<!-- 1 OVERVIEW -->
+<section class="view" id="v1">
+  <div class="vhead">
+    <h2 id="ov-title">Five fiscal years of VADOC procurement, cleaned and in one place</h2>
+    <p>Spend by Virginia fiscal year (July 1 to June 30), after removing duplicate copies of amended orders.</p>
+  </div>
+  <div class="stats" id="ov-stats"></div>
+  <div class="cols">
+    <div class="panel">
+      <h3>Spend by fiscal year</h3>
+      <p class="sub">Hover a bar for details. The amber piece is a one-time annual blanket order.</p>
+      <div class="legend" id="lg-fy"></div>
+      <div id="c-fy"></div>
+    </div>
+    <div class="panel">
+      <h3>What the years tell us</h3>
+      <div class="explain" id="ov-notes"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Fiscal year comparison</h3>
+    <p class="sub">Average spend per order line is the fair comparison across years, because the second file samples more lines per month.</p>
+    <div style="overflow-x:auto"><table id="fy-table"><thead><tr><th>Fiscal year</th><th>Months</th><th class="n">Spend</th><th class="n">Order lines</th><th class="n">Avg per line</th><th class="n">Change</th><th class="n">SWAM share</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- 2 CATEGORY -->
+<section class="view" id="v2" hidden>
+  <div class="vhead">
+    <h2 id="cat-title">Spend by category</h2>
+    <p>Commodity categories use the NIGP description on each order line. Pick a year, then click a category to see who supplies it.</p>
+  </div>
+  <div class="toolbar"><div class="chips" role="group" aria-label="Fiscal year" id="cat-fy"></div></div>
+  <div class="cols">
+    <div class="panel">
+      <h3 id="cat-h">Top categories</h3>
+      <div class="bars" id="cat-bars"></div>
+    </div>
+    <div class="panel side" id="cat-side"></div>
+  </div>
+</section>
+
+<!-- 3 SWAM -->
+<section class="view" id="v3" hidden>
+  <div class="vhead">
+    <h2 id="sw-title">SWAM compliance</h2>
+    <p>Share of spend going to SWAM-certified suppliers (small, woman-owned, minority-owned, micro business), from the certification fields in eVA.</p>
+  </div>
+  <div class="cols">
+    <div class="panel">
+      <h3>SWAM share of spend by fiscal year</h3>
+      <p class="sub" id="sw-sub"></p>
+      <div id="c-swam"></div>
+    </div>
+    <div class="panel">
+      <h3>By certification type</h3>
+      <p class="sub">Share of spend with SWAM data. A supplier can hold more than one certification.</p>
+      <div class="bars" id="sw-types"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Reliable SWAM suppliers VADOC can lean on</h3>
+    <p class="sub">SWAM-certified vendors with enough orders to score, outside the high-risk tier, sorted by spend.</p>
+    <div style="overflow-x:auto"><table id="sw-vendors"><thead><tr><th>Vendor</th><th>Risk tier</th><th class="n">Spend</th><th class="n">Order lines</th><th class="n">Problem rate</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- 4 VENDOR RISK -->
+<section class="view" id="v4" hidden>
+  <div class="vhead">
+    <h2 id="vr-title">Vendor risk tiers</h2>
+    <p id="vr-sub">We grouped vendors by how much VADOC depends on them (share of spend) and how often their orders go wrong (canceled, amended, or stuck in receiving), using k-means clustering.</p>
+  </div>
+  <div class="tiers" id="vr-cards"></div>
+  <div class="panel">
+    <h3>Dependency vs. reliability</h3>
+    <p class="sub">Each dot is a vendor with 20 or more order lines. Right = more of VADOC's spend. Up = more orders that went wrong. Hover a dot.</p>
+    <div class="legend" id="lg-vr"></div>
+    <div id="c-vr"></div>
+  </div>
+  <div class="panel">
+    <div class="toolbar"><div class="chips" role="group" aria-label="Tier" id="vr-chips"></div></div>
+    <div style="overflow-x:auto"><table id="vr-table"><thead><tr><th>Vendor</th><th>Tier</th><th class="n">Spend</th><th class="n">Share</th><th class="n">Canceled</th><th class="n">Stuck</th><th class="n">Amended</th><th>SWAM</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<!-- 5 FORECAST -->
+<section class="view" id="v5" hidden>
+  <div class="vhead">
+    <h2 id="h2-title">The forecast</h2>
+    <p id="h2-sub"></p>
+  </div>
+  <div class="toolbar">
+    <div class="chips" role="group" aria-label="Measure"><span class="label">Predict</span>
+      <button class="chip" data-measure="spend" aria-pressed="true">Monthly spend</button>
+      <button class="chip" data-measure="orders" aria-pressed="false">Orders per month</button></div>
+    <div class="chips" role="group" aria-label="Data"><span class="label">Train on</span>
+      <button class="chip" data-clean="1" aria-pressed="true">Cleaned data</button>
+      <button class="chip" data-clean="0" aria-pressed="false">Raw data</button></div>
+  </div>
+  <div class="panel">
+    <h3 id="c2-title"></h3>
+    <p class="sub" id="c2-sub"></p>
+    <div class="legend" id="lg2"></div>
+    <div id="c2"></div>
+  </div>
+  <div class="hero" id="hero"></div>
+  <div class="cols">
+    <div class="panel">
+      <h3>Model test: error on Jan–Jun 2024</h3>
+      <p class="sub">Each model trained on Jul 2019 – Dec 2023 only, then predicted the six months we held back. Lower is better. Click a model to draw its test predictions.</p>
+      <table id="bake"><thead><tr><th>Model</th><th>How it predicts</th><th class="n">Avg. error</th><th style="width:28%"></th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="panel">
+      <h3>What the test tells us</h3>
+      <div class="explain" id="lessons"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 DATA QUALITY -->
+<section class="view" id="v6" hidden>
+  <div class="vhead">
+    <h2 id="h1-title">Both files loaded: 50,000 order lines across 60 months</h2>
+    <p>Before any report, every file runs through our validation checklist. It found spend that was counted twice and spend booked in the wrong month.</p>
+  </div>
+  <div class="stats" id="stats1"></div>
+  <div class="cols">
+    <div class="panel">
+      <h3>Order lines per month, by file</h3>
+      <p class="sub">All 60 months have data. The second file samples about 1.5× more lines per month.</p>
+      <div class="legend" id="lg1"></div>
+      <div id="c1"></div>
+    </div>
+    <div class="panel">
+      <h3>From recorded spend to clean spend</h3>
+      <p class="sub">Two cleanup steps, both found by our validation checklist.</p>
+      <div class="water" id="water"></div>
+      <div class="explain" id="explain"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Validation checklist</h3>
+    <div style="overflow-x:auto"><table id="checks"><thead><tr><th>Check</th><th id="th-f0">File 1</th><th id="th-f1">File 2</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+    <div class="upload">
+      <label class="btn"><input type="file" id="file" accept=".csv" multiple>Re-run from the Canvas CSVs</label>
+      <span id="status">Running on the embedded copy of PrisonSampled2024.csv + PrisonSampled2025.csv.</span>
+    </div>
+  </div>
+</section>
+
+<footer>Team RED · INFO 465 · Final solution for the DPS Business Intelligence RFP. All figures are computed live in this page from the eVA sample files. Fiscal years run July 1 to June 30. Each file is a 25,000-line sample, so dollar totals show patterns and the size of problems, not VADOC's full budget. Vendor tiers: k-means (k = 3) on log spend share and problem rate for vendors with 20+ order lines. Forecast error = mean absolute percentage error on six held-out months.</footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+(()=>{
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt$=v=>{const a=Math.abs(v);const s=a>=1e6?(a/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e3?Math.round(a/1e3)+'K':Math.round(a)+'';return (v<0?'−$':'$')+s;};
+const fmtN=v=>Math.round(v).toLocaleString('en-US');
+const fmtP=v=>'$'+(+v).toLocaleString('en-US',{maximumFractionDigits:2});
+const pct=v=>(v*100).toFixed(v<0.1&&v>0?1:0)+'%';
+const pct1=v=>(v*100).toFixed(1)+'%';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SWAMT=['Minority','Woman','Small','Micro business'];
+
+/* ---------- data in ---------- */
+function fromEmbedded(D){
+  const c=D.cols, n=c.o.length, rows=new Array(n); let off=0;
+  const fileOf=new Uint8Array(n); D.files.forEach((f,i)=>{fileOf.fill(i,off,off+f.n);off+=f.n;});
+  for(let i=0;i<n;i++){
+    const det=D.detail[i];
+    rows[i]={f:fileOf[i],o:c.o[i],l:c.l[i],a:c.a[i],s:D.status[c.s[i]],d:c.d[i],v:D.vendors[c.v[i]],r:c.r[i],w:c.w[i],b:c.b[i],n:D.nigp[c.n[i]],desc:det?det.desc:null,q:det?det.q:null,up:det?det.up:null};
+  }
+  return {files:D.files.map(f=>f.name),rows};
+}
+function parseCSV(text){
+  const out=[];let row=[],f='',q=false,i=0;const L=text.length;
+  while(i<L){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){f+='"';i+=2;continue;}q=false;i++;continue;}f+=ch;i++;continue;}
+    if(ch==='"'){q=true;i++;continue;}
+    if(ch===','){row.push(f);f='';i++;continue;}
+    if(ch==='\r'){i++;continue;}
+    if(ch==='\n'){row.push(f);out.push(row);row=[];f='';i++;continue;}
+    f+=ch;i++;}
+  if(f!==''||row.length){row.push(f);out.push(row);}
+  return out;
+}
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const blank=v=>/^(|na|nan|null|none)$/i.test((v||'').trim());
+function fromCSVs(list){
+  const need={order:'o',linetotal:'a',orderstatus:'s',ordereddate:'d',vendorname:'v'};
+  const SW=['swamminority','swamwoman','swamsmall','swammicrobusiness'];
+  const parsed=list.map(({name,text})=>{
+    const t=parseCSV(text), h=t[0].map(norm), ix={};h.forEach((k,i)=>ix[k]=i);
+    const miss=Object.keys(need).filter(k=>!(k in ix)); if(miss.length) throw new Error(name+' is missing columns: '+miss.join(', '));
+    const g=(r,k)=>k in ix?r[ix[k]]:'';
+    const rows=[];
+    for(let j=1;j<t.length;j++){const r=t[j];if(r.length<2)continue;
+      let b=0,known=false;SW.forEach((k,bi)=>{const v=g(r,k);if(!blank(v)){known=true;if(+v>=1)b|=1<<bi;}});
+      rows.push({o:g(r,'order'),l:+g(r,'orderlinenumber')||0,a:+g(r,'linetotal')||0,s:g(r,'orderstatus'),d:g(r,'ordereddate'),v:g(r,'vendorname'),r:blank(g(r,'requisitionsubmitteddate'))?0:1,w:known?1:0,b,n:g(r,'nigpdescription')||'Unknown',desc:g(r,'itemdescription')||null,q:+g(r,'quantityordered')||null,up:+g(r,'unitprice')||null});
+    }
+    return {name,rows};
+  });
+  parsed.forEach(p=>{let mn=1e9;for(const r of p.rows){const x=pd(r.d);if(x&&x.k<mn)mn=x.k;}p.min=mn;});
+  parsed.sort((a,b)=>a.min-b.min);
+  const rows=[];parsed.forEach((p,i)=>p.rows.forEach(r=>{r.f=i;rows.push(r);}));
+  return {files:parsed.map(p=>p.name),rows};
+}
+function pd(s){
+  if(!s) return null; s=s.trim(); let m;
+  if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return {k:+m[1]*12+(+m[2]-1),fmt:'iso'};
+  if((m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s))) return {k:+m[3]*12+(+m[1]-1),fmt:'us'};
+  return null;
+}
+const mLabel=k=>MON[k%12]+' '+Math.floor(k/12);
+const mShort=k=>MON[k%12]+' ’'+String(Math.floor(k/12)).slice(2);
+const fyOf=k=>Math.floor(k/12)+((k%12)>=6?1:0);
+const vnorm=s=>(s||'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+
+/* ---------- models ---------- */
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const mape=(act,pr)=>mean(act.map((y,i)=>Math.abs((y-pr[i])/y)))*100;
+function hw(y,a,b,g,h){const L=12;let lvl=mean(y.slice(0,L)),tr=(mean(y.slice(L,2*L))-mean(y.slice(0,L)))/L;const s=y.slice(0,L).map(v=>v-lvl);let sse=0;
+  for(let t=0;t<y.length;t++){const f=lvl+tr+s[t%L];if(t>=L)sse+=(y[t]-f)**2;const p=lvl;lvl=a*(y[t]-s[t%L])+(1-a)*(lvl+tr);tr=b*(lvl-p)+(1-b)*tr;s[t%L]=g*(y[t]-lvl)+(1-g)*s[t%L];}
+  const fc=[];for(let k=0;k<h;k++)fc.push(lvl+(k+1)*tr+s[(y.length+k)%L]);return {sse,fc};}
+function hwBest(y,h){let best=null;const G=[];for(let i=1;i<20;i++)G.push(Math.round(i*5)/100);
+  for(const a of G)for(const b of G)for(const g of G){const r=hw(y,a,b,g,0);if(!best||r.sse<best.sse)best={sse:r.sse,a,b,g};}
+  return {fc:hw(y,best.a,best.b,best.g,h).fc,p:best};}
+function linfit(y,h){const n=y.length,tx=mean(y.map((_,i)=>i)),ty=mean(y);let num=0,den=0;y.forEach((v,i)=>{num+=(i-tx)*(v-ty);den+=(i-tx)**2;});const b=num/den,a=ty-b*tx;return Array.from({length:h},(_,k)=>a+b*(n+k));}
+const MODELS=[
+  {id:'linear',name:'Linear trend',how:'Straight line fit through every month',run:(y,h)=>linfit(y,h)},
+  {id:'avg12',name:'12-month average',how:'Average of the last 12 months, held flat',run:(y,h)=>Array(h).fill(mean(y.slice(-12)))},
+  {id:'hw',name:'Holt-Winters',how:'Level + trend + a repeating 12-month pattern',run:(y,h)=>hwBest(y,h).fc},
+  {id:'snaive',name:'Same month last year',how:'Copies each month from one year earlier',run:(y,h)=>y.slice(y.length-12,y.length-12+h)},
+];
+function bake(y,H){
+  const tr=y.slice(0,y.length-6),te=y.slice(-6);
+  const res=MODELS.map(m=>{const pr=m.run(tr,6);return {...m,pr,err:mape(te,pr)};});
+  const win=res.reduce((a,b)=>b.err<a.err?b:a);
+  return {res,win,fc:win.run(y,H),te,tr};
+}
+function kmeans(Z,k){
+  const n=Z.length, idx=Z.map((_,i)=>i).sort((a,b)=>(Z[a][0]+Z[a][1])-(Z[b][0]+Z[b][1]));
+  let C=Array.from({length:k},(_,j)=>Z[idx[Math.floor(j*(n-1)/(k-1))]].slice());const lab=new Array(n).fill(0);
+  for(let it=0;it<100;it++){
+    for(let i=0;i<n;i++){let best=0,bd=Infinity;for(let j=0;j<k;j++){const d=(Z[i][0]-C[j][0])**2+(Z[i][1]-C[j][1])**2;if(d<bd){bd=d;best=j;}}lab[i]=best;}
+    const C2=C.map((c,j)=>{const m=Z.filter((_,i)=>lab[i]===j);return m.length?[mean(m.map(z=>z[0])),mean(m.map(z=>z[1]))]:c;});
+    if(C2.every((c,j)=>c[0]===C[j][0]&&c[1]===C[j][1]))break;C=C2;}
+  return {lab,C};
+}
+
+/* ---------- analysis ---------- */
+function analyze(src){
+  const R=src.rows, nf=src.files.length;
+  const per=Array.from({length:nf},()=>({n:0,iso:0,us:0,bad:0,req:0,sw:0,ver:0,sup:0,supAmt:0,amt:0,orders:new Set(),months:new Set()}));
+  let kmin=1e9,kmax=-1e9;
+  for(const r of R){const p=pd(r.d);r.k=p?p.k:null;const P=per[r.f];P.n++;P.amt+=r.a;P.orders.add(r.o);
+    if(!p)P.bad++;else{P[p.fmt]++;P.months.add(p.k);if(p.k<kmin)kmin=p.k;if(p.k>kmax)kmax=p.k;}
+    P.req+=r.r;P.sw+=r.w;
+    const m=/-V(\d+)$/.exec(r.o);r.ver=m?+m[1]:1;r.base=m?r.o.slice(0,m.index):r.o;if(r.ver>1)P.ver++;
+    r.vn=vnorm(r.v);r.fy=r.k==null?null:fyOf(r.k);}
+  // an older copy = the same base order + line appears again in a later version, in either file
+  const maxV=new Map();for(const r of R){if(!r.l)continue;const key=r.base+'|'+r.l;if((maxV.get(key)||0)<r.ver)maxV.set(key,r.ver);}
+  for(const r of R){r.sup=!!r.l&&r.ver<maxV.get(r.base+'|'+r.l);if(r.sup){per[r.f].sup++;per[r.f].supAmt+=r.a;}}
+  for(const r of R){r.big=!r.sup&&r.a>=1e6;}
+  const flagged=R.filter(r=>r.a>=1e6).map(r=>({r,sib:R.filter(x=>x!==r&&x.base===r.base&&x.l===r.l).sort((a,b)=>b.ver-a.ver)[0]}));
+  const cross=nf>1?[...per[0].orders].filter(o=>per[1].orders.has(o)).length:0;
+  // monthly series
+  const N=kmax-kmin+1, z=()=>new Array(N).fill(0);
+  const S={lines:Array.from({length:nf},z),raw:z(),clean:z(),rollup:z()};
+  const ordRaw=Array.from({length:N},()=>new Set()),ordClean=Array.from({length:N},()=>new Set());
+  for(const r of R){if(r.k==null)continue;const i=r.k-kmin;S.lines[r.f][i]++;S.raw[i]+=r.a;ordRaw[i].add(r.o);
+    if(r.sup)continue; if(r.big){S.rollup[i]+=r.a;continue;} S.clean[i]+=r.a;ordClean[i].add(r.base);}
+  S.ordRaw=ordRaw.map(s=>s.size);S.ordClean=ordClean.map(s=>s.size);
+  const C=R.filter(r=>!r.sup&&r.k!=null);           // clean reporting rows (rollup is real spend, kept)
+  const total=R.reduce((s,r)=>s+r.a,0), cleanTotal=C.reduce((s,r)=>s+r.a,0);
+  // fiscal years
+  const fyMap=new Map();
+  for(const r of C){let F=fyMap.get(r.fy);if(!F){F={fy:r.fy,spend:0,roll:0,lines:0,regLines:0,regSpend:0,orders:new Set(),months:new Set(),files:new Set(),known:0,swam:0,types:[0,0,0,0]};fyMap.set(r.fy,F);}
+    F.spend+=r.a;F.lines++;F.orders.add(r.base);F.months.add(r.k);F.files.add(r.f);
+    if(r.big)F.roll+=r.a;else{F.regLines++;F.regSpend+=r.a;}
+    if(r.w){F.known+=r.a;if(r.b)F.swam+=r.a;for(let bi=0;bi<4;bi++)if(r.b&(1<<bi))F.types[bi]+=r.a;}}
+  const FY=[...fyMap.values()].sort((a,b)=>a.fy-b.fy);
+  // vendors
+  const vm=new Map();
+  for(const r of C){let V=vm.get(r.vn);if(!V){V={key:r.vn,names:new Map(),spend:0,lines:0,cancel:0,amend:0,stuck:0,swam:false,known:false,cats:new Map()};vm.set(r.vn,V);}
+    V.names.set(r.v,(V.names.get(r.v)||0)+1);V.spend+=r.a;V.lines++;
+    if(r.s==='Canceled')V.cancel++;else if(r.s==='Amended')V.amend++;else if(r.s==='Receiving')V.stuck++;
+    if(r.w){V.known=true;if(r.b)V.swam=true;}}
+  const vendors=[...vm.values()];
+  for(const V of vendors){V.name=[...V.names.entries()].sort((a,b)=>b[1]-a[1])[0][0]||'(blank)';V.share=V.spend/cleanTotal;
+    V.cr=V.cancel/V.lines;V.ar=V.amend/V.lines;V.sr=V.stuck/V.lines;V.prob=V.cr+V.ar+V.sr;V.tier='none';}
+  const scored=vendors.filter(V=>V.lines>=20);
+  const X=scored.map(V=>[Math.log10(V.share*100),V.prob]);
+  const mu=[0,1].map(j=>mean(X.map(x=>x[j]))), sd=[0,1].map(j=>Math.sqrt(mean(X.map(x=>(x[j]-mu[j])**2))));
+  const KM=kmeans(X.map(x=>[(x[0]-mu[0])/sd[0],(x[1]-mu[1])/sd[1]]),3);
+  const cent=KM.C.map(c=>[c[0]*sd[0]+mu[0],c[1]*sd[1]+mu[1]]);
+  const hi=cent.map((c,j)=>j).sort((a,b)=>cent[b][1]-cent[a][1])[0];
+  const rest=[0,1,2].filter(j=>j!==hi).sort((a,b)=>cent[b][0]-cent[a][0]);
+  const tierOf={[hi]:'high',[rest[0]]:'key',[rest[1]]:'low'};
+  scored.forEach((V,i)=>V.tier=tierOf[KM.lab[i]]);
+  return {src,per,kmin,kmax,N,S,flagged,cross,total,cleanTotal,C,FY,vendors,scored,
+          rawVendorNames:new Set(R.map(r=>r.v)).size,orders:new Set(C.map(r=>r.base)).size};
+}
+
+/* ---------- chart helpers ---------- */
+const tip=$('#tip');
+function bindTips(root){root.querySelectorAll('[data-tip]').forEach(el=>{
+  el.addEventListener('pointerenter',()=>{tip.innerHTML=el.dataset.tip;tip.style.opacity=1;});
+  el.addEventListener('pointermove',e=>{const w=tip.offsetWidth;let x=e.clientX+14;if(x+w>innerWidth-8)x=e.clientX-w-14;tip.style.left=x+'px';tip.style.top=(e.clientY+14)+'px';});
+  el.addEventListener('pointerleave',()=>tip.style.opacity=0);});}
+function niceMax(v){const p=10**Math.floor(Math.log10(v||1));for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10])if(m*p>=v)return m*p;return 10*p;}
+function yAxis(W,PL,PT,ih,max,fmt,steps=4){let s='';for(let i=0;i<=steps;i++){const v=max*i/steps,y=PT+ih-ih*i/steps;
+  s+=`<line x1="${PL}" x2="${W-8}" y1="${y}" y2="${y}" stroke="var(--rule)" stroke-width="1"${i?' stroke-dasharray="2 4"':''}/><text x="${PL-8}" y="${y+4}" text-anchor="end">${fmt(v)}</text>`;}return s;}
+function xTicks(kmin,N,x,y){let s='';for(let i=0;i<N;i++){const k=kmin+i;if(k%12===6||k%12===0)s+=`<text x="${x(i)}" y="${y}" text-anchor="middle">${mShort(k)}</text>`;}return s;}
+const TIER={high:{name:'High risk',c:'var(--amber-fill)'},key:{name:'Key supplier',c:'var(--spruce)'},low:{name:'Low risk',c:'var(--old)'},none:{name:'Too few orders',c:'var(--rule)'}};
+const tierTag=t=>`<span class="tier ${t}">${TIER[t].name}</span>`;
+const fyLabel=f=>'FY'+f, fyRange=f=>`Jul ${f-1} – Jun ${f}`;
+
+/* ---------- 1 OVERVIEW ---------- */
+function renderOverview(A){
+  const FY=A.FY, supAmt=A.per.reduce((s,p)=>s+p.supAmt,0);
+  const known=FY.reduce((s,F)=>s+F.known,0), swam=FY.reduce((s,F)=>s+F.swam,0);
+  $('#f-win').textContent=`${fyLabel(FY[0].fy)} – ${fyLabel(FY.at(-1).fy)}`;
+  $('#ov-title').textContent=`${FY.length} fiscal years of VADOC procurement, cleaned and in one place`;
+  $('#ov-stats').innerHTML=[
+    [fmt$(A.cleanTotal),`clean spend, after removing ${fmt$(supAmt)} of duplicate order copies`,'go'],
+    [fmtN(A.orders),'purchase orders'],
+    [fmtN(A.vendors.length),`vendors, after merging ${fmtN(A.rawVendorNames)} name spellings`],
+    [pct1(swam/known),'of spend went to SWAM suppliers (where SWAM data exists)']
+  ].map(([v,s,c])=>`<div class="stat ${c||''}"><span class="v">${v}</span><span class="s">${s}</span></div>`).join('');
+  // chart
+  const W=640,H=270,PL=52,PT=26,PB=34,iw=W-PL-10,ih=H-PT-PB,n=FY.length,max=niceMax(Math.max(...FY.map(F=>F.spend)));
+  const bw=iw/n,x=i=>PL+i*bw+bw/2,yy=v=>PT+ih-ih*v/max;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spend by fiscal year">${yAxis(W,PL,PT,ih,max,fmt$,(max/1e6)%5===0?5:4)}`;
+  FY.forEach((F,i)=>{const w=Math.min(bw*0.62,70),x0=x(i)-w/2,reg=F.spend-F.roll;
+    const t=`<b>${fyLabel(F.fy)}</b> (${fyRange(F.fy)})<br>Spend: ${fmt$(F.spend)}${F.roll?`<br>incl. ${fmt$(F.roll)} annual blanket order`:''}<br>${fmtN(F.lines)} order lines · ${fmtN(F.orders.size)} orders`;
+    s+=`<rect x="${x0}" y="${yy(reg)}" width="${w}" height="${ih*reg/max}" rx="3" fill="var(--spruce)" data-tip="${esc(t)}"/>`;
+    if(F.roll)s+=`<rect x="${x0}" y="${yy(F.spend)}" width="${w}" height="${ih*F.roll/max-2}" rx="3" fill="var(--amber-fill)" data-tip="${esc(t)}"/>`;
+    s+=`<text x="${x(i)}" y="${yy(F.spend)-7}" text-anchor="middle" class="lbl b">${fmt$(F.spend)}</text><text x="${x(i)}" y="${H-12}" text-anchor="middle">${fyLabel(F.fy)}</text>`;});
+  // file boundary
+  const bIdx=FY.findIndex(F=>!F.files.has(0));
+  if(bIdx>0){const bx=PL+bIdx*bw;s+=`<line x1="${bx}" x2="${bx}" y1="${PT}" y2="${PT+ih}" stroke="var(--ink-3)" stroke-dasharray="3 3"/><text x="${bx+6}" y="${PT+10}" class="lbl">File 2 →</text>`;}
+  s+='</svg>';$('#c-fy').innerHTML=s;bindTips($('#c-fy'));
+  $('#lg-fy').innerHTML=`<span><i style="background:var(--spruce)"></i>Regular spend</span><span><i style="background:var(--amber-fill)"></i>One-time annual blanket order</span>`;
+  // table
+  let prev=null;
+  $('#fy-table tbody').innerHTML=FY.map(F=>{const avg=F.regSpend/F.regLines,ch=prev?(avg/prev-1):null;prev=avg;
+    const cov=F.known/F.spend;
+    return `<tr><td><b>${fyLabel(F.fy)}</b></td><td>${fyRange(F.fy)}${F.months.size<12?` <small>(${F.months.size} mo)</small>`:''}</td><td class="n">${fmt$(F.spend)}</td><td class="n">${fmtN(F.lines)}</td><td class="n">${fmtP(Math.round(avg))}</td><td class="n">${ch==null?'—':(ch>=0?'+':'−')+Math.abs(ch*100).toFixed(1)+'%'}</td><td class="n">${F.known?pct1(F.swam/F.known):'—'}${cov<0.5?` <small class="cov">(${pct(cov)} has data)</small>`:''}</td></tr>`;}).join('');
+  const avgs=FY.map(F=>F.regSpend/F.regLines), lo=Math.min(...avgs), hiA=Math.max(...avgs);
+  const roll=A.flagged.find(f=>!f.r.sup);
+  $('#ov-notes').innerHTML=[
+    ['Spending per order line is steady',`Average spend per order line stayed between ${fmtP(Math.round(lo))} and ${fmtP(Math.round(hiA))} in every year. VADOC is not buying wildly more expensive items over time.`],
+    ['The jump after FY2022 is mostly sampling',`The second file covers 2 years in 25,000 lines, the first covers 3. So it holds about 1.5× more lines per month, which raises its totals. Compare totals within a file, and use average per line across files.`],
+    roll?[`${fyLabel(fyOf(roll.r.k))} includes a one-time order`,`${esc(roll.r.v)} logged ${fmt$(roll.r.a)} in ${mLabel(roll.r.k)} for a full year of furniture orders. It is real spend, shown in amber, but it should be budgeted on its own.`]:null,
+  ].filter(Boolean).map(([t,b])=>`<div class="ex"><b>${t}</b><span>${b}</span></div>`).join('');
+}
+
+/* ---------- 2 CATEGORY ---------- */
+let CAT={fy:'all',sel:null};
+function renderCategory(A){
+  const FY=A.FY;
+  $('#cat-fy').innerHTML='<span class="label">Fiscal year</span>'+[['all','All years'],...FY.map(F=>[String(F.fy),fyLabel(F.fy)])].map(([k,l])=>`<button class="chip" data-fy="${k}" aria-pressed="${CAT.fy===k}">${l}</button>`).join('');
+  $$('#cat-fy .chip').forEach(b=>b.onclick=()=>{CAT.fy=b.dataset.fy;CAT.sel=null;renderCategory(A);});
+  const rows=CAT.fy==='all'?A.C:A.C.filter(r=>String(r.fy)===CAT.fy), tot=rows.reduce((s,r)=>s+r.a,0);
+  const m=new Map();for(const r of rows){let c=m.get(r.n);if(!c){c={n:r.n,spend:0,lines:0,v:new Map()};m.set(r.n,c);}c.spend+=r.a;c.lines++;c.v.set(r.vn,(c.v.get(r.vn)||0)+r.a);}
+  const cats=[...m.values()].sort((a,b)=>b.spend-a.spend), top=cats.slice(0,12), other=cats.slice(12);
+  const oSpend=other.reduce((s,c)=>s+c.spend,0);
+  if(!CAT.sel||!top.find(c=>c.n===CAT.sel))CAT.sel=top[0]&&top[0].n;
+  const scope=CAT.fy==='all'?'all five fiscal years':fyLabel(CAT.fy);
+  $('#cat-title').textContent=`Top 12 categories hold ${pct(top.reduce((s,c)=>s+c.spend,0)/tot)} of spend in ${scope}`;
+  $('#cat-h').textContent=`Top categories · ${fmtN(cats.length)} categories in all · ${fmt$(tot)}`;
+  const mx=top[0]?top[0].spend:1;
+  $('#cat-bars').innerHTML=top.map(c=>`<button class="brow" data-n="${esc(c.n)}" aria-pressed="${c.n===CAT.sel}" data-tip="<b>${esc(c.n)}</b><br>${fmt$(c.spend)} · ${fmtN(c.lines)} lines · ${c.v.size} vendors"><span class="nm">${esc(c.n)}</span><span class="tr"><i style="width:${c.spend/mx*100}%"></i></span><span class="amt">${fmt$(c.spend)}<small>${pct1(c.spend/tot)}</small></span></button>`).join('')
+    +`<div class="brow other" style="cursor:default"><span class="nm">All other ${fmtN(other.length)} categories</span><span class="tr"><i style="width:${Math.min(oSpend/mx,1)*100}%"></i></span><span class="amt">${fmt$(oSpend)}<small>${pct1(oSpend/tot)}</small></span></div>`;
+  $$('#cat-bars button.brow').forEach(b=>b.onclick=()=>{CAT.sel=b.dataset.n;renderCategory(A);});
+  bindTips($('#cat-bars'));
+  const c=m.get(CAT.sel); if(!c){$('#cat-side').innerHTML='';return;}
+  const vmap=new Map(A.vendors.map(V=>[V.key,V]));
+  const tv=[...c.v.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const topShare=tv[0]?tv[0][1]/c.spend:0;
+  $('#cat-side').innerHTML=`<span class="label">Selected category</span><h4>${esc(c.n)}</h4>
+    <div class="kv"><div><b>${fmt$(c.spend)}</b><span>spend</span></div><div><b>${fmtN(c.lines)}</b><span>order lines</span></div><div><b>${c.v.size}</b><span>vendors</span></div></div>
+    <p class="note">${topShare>=0.5?`<b>Dependency alert:</b> one vendor supplies ${pct(topShare)} of this category.`:`The largest vendor supplies ${pct(topShare)} of this category.`}</p>
+    <table><thead><tr><th>Top vendors</th><th>Tier</th><th class="n">Spend</th></tr></thead><tbody>${tv.map(([k,s])=>{const V=vmap.get(k);return `<tr><td class="v">${esc(V?V.name:k)}</td><td>${tierTag(V?V.tier:'none')}</td><td class="n">${fmt$(s)}</td></tr>`;}).join('')}</tbody></table>`;
+}
+
+/* ---------- 3 SWAM ---------- */
+function renderSwam(A){
+  const FY=A.FY, known=FY.reduce((s,F)=>s+F.known,0), swam=FY.reduce((s,F)=>s+F.swam,0);
+  const full=FY.filter(F=>F.known/F.spend>=0.95);
+  const fullPct=full.reduce((s,F)=>s+F.swam,0)/full.reduce((s,F)=>s+F.known,0);
+  $('#sw-title').textContent=`SWAM suppliers received ${pct1(fullPct)} of spend in the years with complete data`;
+  $('#sw-sub').textContent=`Faded bars: most orders that year have no SWAM fields filled in, so the share is not reliable. That is a data gap to fix in eVA reporting, not a drop in SWAM spending.`;
+  const W=640,H=260,PL=44,PT=26,PB=46,iw=W-PL-10,ih=H-PT-PB,n=FY.length,max=Math.max(0.3,niceMax(Math.max(...FY.map(F=>F.known?F.swam/F.known:0))*100)/100);
+  const bw=iw/n,x=i=>PL+i*bw+bw/2,yy=v=>PT+ih-ih*v/max;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="SWAM share of spend by fiscal year">${yAxis(W,PL,PT,ih,max,v=>Math.round(v*100)+'%',Math.round(max*100)%3===0?3:4)}`;
+  FY.forEach((F,i)=>{const p=F.known?F.swam/F.known:0,cov=F.known/F.spend,w=Math.min(bw*0.6,64),ok=cov>=0.5;
+    const t=`<b>${fyLabel(F.fy)}</b><br>SWAM share: ${pct1(p)}<br>SWAM spend: ${fmt$(F.swam)} of ${fmt$(F.known)}<br>${pct(cov)} of spend has SWAM data`;
+    s+=`<rect x="${x(i)-w/2}" y="${yy(p)}" width="${w}" height="${Math.max(ih*p/max,1)}" rx="3" fill="var(--spruce)" fill-opacity="${ok?1:0.3}" data-tip="${esc(t)}"/>`;
+    s+=`<text x="${x(i)}" y="${yy(p)-7}" text-anchor="middle" class="lbl ${ok?'b':''}">${pct1(p)}</text><text x="${x(i)}" y="${H-26}" text-anchor="middle">${fyLabel(F.fy)}</text><text x="${x(i)}" y="${H-10}" text-anchor="middle" style="font-size:10px">${pct(cov)} data</text>`;});
+  s+='</svg>';$('#c-swam').innerHTML=s;bindTips($('#c-swam'));
+  const types=[0,1,2,3].map(bi=>FY.reduce((s,F)=>s+F.types[bi],0)/known), mx=Math.max(...types);
+  $('#sw-types').innerHTML=[2,3,0,1].map(bi=>`<div class="brow" style="cursor:default"><span class="nm">${SWAMT[bi]}</span><span class="tr"><i style="width:${types[bi]/mx*100}%"></i></span><span class="amt">${pct1(types[bi])}</span></div>`).join('')
+    +`<div class="brow" style="cursor:default"><span class="nm"><b>Any SWAM</b></span><span class="tr"><i style="width:${Math.min(swam/known/mx,1)*100}%;background:var(--ink-2)"></i></span><span class="amt"><b>${pct1(swam/known)}</b></span></div>`;
+  const rel=A.scored.filter(V=>V.swam&&V.tier!=='high').sort((a,b)=>b.spend-a.spend).slice(0,8);
+  $('#sw-vendors tbody').innerHTML=rel.map(V=>`<tr><td class="v">${esc(V.name)}</td><td>${tierTag(V.tier)}</td><td class="n">${fmt$(V.spend)}</td><td class="n">${fmtN(V.lines)}</td><td class="n">${pct1(V.prob)}</td></tr>`).join('');
+}
+
+/* ---------- 4 VENDOR RISK ---------- */
+let VR={tier:'all'};
+function renderVendors(A){
+  const sc=A.scored, all=A.vendors, tot=A.cleanTotal;
+  const g=t=>(t==='none'?all.filter(V=>V.tier==='none'):sc.filter(V=>V.tier===t));
+  const info={high:'Orders go wrong far more often than average: canceled, amended, or stuck in receiving. Review these first.',key:'Reliable, but VADOC depends on them for most of its spend. A failure here would hurt operations, so keep backups in place.',low:'Small share of spend and few problems. Low priority.',none:'Fewer than 20 order lines, not enough history to score fairly.'};
+  const hiG=g('high');
+  $('#vr-title').textContent=`${hiG.length} high-risk vendors hold ${pct(hiG.reduce((s,V)=>s+V.spend,0)/tot)} of spend, and ${g('key').length} key suppliers carry ${pct(g('key').reduce((s,V)=>s+V.spend,0)/tot)}`;
+  $('#vr-sub').textContent=`We grouped the ${sc.length} vendors with 20 or more order lines (${pct(sc.reduce((s,V)=>s+V.spend,0)/tot)} of spend) by how much VADOC depends on them (share of spend) and how often their orders go wrong (canceled, amended, or stuck in receiving), using k-means clustering.`;
+  $('#vr-cards').innerHTML=['high','key','low','none'].map(t=>{const G=g(t),sp=G.reduce((s,V)=>s+V.spend,0),pr=G.length?G.reduce((s,V)=>s+V.prob*V.lines,0)/G.reduce((s,V)=>s+V.lines,0):0;
+    return `<div class="tcard ${t}"><b class="t">${TIER[t].name}</b><span class="v">${G.length}</span><p>vendors · ${pct(sp/tot)} of spend${t!=='none'?` · ${pct1(pr)} of lines went wrong`:''}</p><p>${info[t]}</p></div>`;}).join('');
+  // scatter
+  const W=960,H=360,PL=58,PT=20,PB=40,iw=W-PL-20,ih=H-PT-PB;
+  const xs=sc.map(V=>Math.log10(V.share*100)),x0=Math.floor(Math.min(...xs)),x1=Math.max(...xs)+0.35;
+  const ymax=niceMax(Math.max(...sc.map(V=>V.prob))*100)/100;
+  const X=v=>PL+iw*(Math.log10(v*100)-x0)/(x1-x0),Y=p=>PT+ih-ih*p/ymax;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendor dependency versus reliability">`;
+  for(let i=0;i<=4;i++){const p=ymax*i/4,y=Y(p);s+=`<line x1="${PL}" x2="${W-10}" y1="${y}" y2="${y}" stroke="var(--rule)"${i?' stroke-dasharray="2 4"':''}/><text x="${PL-8}" y="${y+4}" text-anchor="end">${Math.round(p*100)}%</text>`;}
+  for(let e=x0;e<=Math.floor(x1);e++){const xx=PL+iw*(e-x0)/(x1-x0);s+=`<line x1="${xx}" x2="${xx}" y1="${PT}" y2="${PT+ih}" stroke="var(--rule)" stroke-dasharray="2 4"/><text x="${xx}" y="${H-20}" text-anchor="middle">${10**e>=1?10**e:(10**e).toFixed(-e)}%</text>`;}
+  s+=`<text x="${PL+iw/2}" y="${H-4}" text-anchor="middle" class="lbl">Share of VADOC spend (log scale) →</text><text x="14" y="${PT+ih/2}" transform="rotate(-90 14 ${PT+ih/2})" text-anchor="middle" class="lbl">Orders that went wrong →</text>`;
+  const order=['low','key','high'];
+  sc.slice().sort((a,b)=>order.indexOf(a.tier)-order.indexOf(b.tier)).forEach(V=>{
+    const t=`<b>${esc(V.name)}</b><br>${TIER[V.tier].name}<br>Spend ${fmt$(V.spend)} (${pct1(V.share)})<br>${fmtN(V.lines)} lines · canceled ${pct1(V.cr)} · stuck ${pct1(V.sr)} · amended ${pct1(V.ar)}${V.swam?'<br>SWAM certified':''}`;
+    s+=`<circle cx="${X(V.share).toFixed(1)}" cy="${Y(V.prob).toFixed(1)}" r="${V.tier==='low'?4.5:6}" fill="${TIER[V.tier].c}" stroke="var(--sheet)" stroke-width="2" data-tip="${esc(t)}"/>`;});
+  const lab=[...sc.slice().sort((a,b)=>b.spend-a.spend).slice(0,3),...sc.filter(V=>V.tier==='high').sort((a,b)=>b.spend-a.spend).slice(0,3)];
+  const placed=[];
+  [...new Set(lab)].forEach(V=>{const cx=X(V.share),cy=Y(V.prob),right=cx<W-200;const nm=V.name.length>26?V.name.slice(0,25)+'…':V.name;
+    const bx0=right?cx+9:cx-9-nm.length*6.6,bx1=bx0+nm.length*6.6;
+    if(placed.some(q=>Math.abs(q.y-cy)<14&&bx0<q.x1&&bx1>q.x0))return;placed.push({x0:bx0,x1:bx1,y:cy});
+    s+=`<text x="${cx+(right?9:-9)}" y="${cy+4}" text-anchor="${right?'start':'end'}" class="lbl">${esc(nm)}</text>`;});
+  s+='</svg>';$('#c-vr').innerHTML=s;bindTips($('#c-vr'));
+  $('#lg-vr').innerHTML=['high','key','low'].map(t=>`<span><i style="background:${TIER[t].c};border-radius:50%;width:10px"></i>${TIER[t].name} (${g(t).length})</span>`).join('');
+  $('#vr-chips').innerHTML='<span class="label">Show</span>'+[['all','All scored'],['high','High risk'],['key','Key suppliers'],['low','Low risk']].map(([k,l])=>`<button class="chip" data-t="${k}" aria-pressed="${VR.tier===k}">${l}</button>`).join('');
+  $$('#vr-chips .chip').forEach(b=>b.onclick=()=>{VR.tier=b.dataset.t;renderVendors(A);});
+  const list=(VR.tier==='all'?sc:g(VR.tier)).slice().sort((a,b)=>b.spend-a.spend).slice(0,15);
+  $('#vr-table tbody').innerHTML=list.map(V=>`<tr><td class="v">${esc(V.name)}</td><td>${tierTag(V.tier)}</td><td class="n">${fmt$(V.spend)}</td><td class="n">${pct1(V.share)}</td><td class="n">${pct1(V.cr)}</td><td class="n">${pct1(V.sr)}</td><td class="n">${pct1(V.ar)}</td><td>${V.swam?'<span class="yes">Yes</span>':''}</td></tr>`).join('');
+}
+
+/* ---------- 5 FORECAST ---------- */
+let ST={measure:'spend',clean:1,pick:null};
+function seriesFor(A,measure,clean){return measure==='spend'?(clean?A.S.clean:A.S.raw):(clean?A.S.ordClean:A.S.ordRaw);}
+function renderForecast(A){
+  const y=seriesFor(A,ST.measure,ST.clean),B=bake(y,6),isS=ST.measure==='spend',f=isS?fmt$:fmtN;
+  const pick=B.res.find(m=>m.id===ST.pick)||B.win, other=bake(seriesFor(A,ST.measure,ST.clean?0:1),6);
+  $('#h2-title').textContent=`${B.win.name} wins: off by ${B.win.err.toFixed(1)}% on months it never saw`;
+  $('#h2-sub').textContent=ST.clean?`We trained four models on 54 months of cleaned ${isS?'spend':'order counts'}, tested them on Jan–Jun 2024, and used the winner to predict Jul–Dec 2024.`:`Same test, but trained on the raw data with duplicates and the rollup still in. Compare the errors with the cleaned version.`;
+  $('#c2-title').textContent=isS?'Monthly spend: actual, test and forecast':'Orders per month: actual, test and forecast';
+  $('#c2-sub').textContent=`Shaded band = forecast ± ${B.win.err.toFixed(1)}% (the winner's average test error). Hover any month.`;
+  const H6=6,N=y.length,T=N+H6,W=960,Hh=330,PL=58,PT=24,PB=30,iw=W-PL-14,ih=Hh-PT-PB;
+  const band=B.fc.map(v=>[v*(1-B.win.err/100),v*(1+B.win.err/100)]);
+  const max=niceMax(Math.max(...y,...band.map(b=>b[1]),...pick.pr));
+  const x=i=>PL+iw*(i+0.5)/T,yy=v=>PT+ih-ih*Math.max(v,0)/max;
+  const path=(arr,off)=>arr.map((v,i)=>(i?'L':'M')+x(i+off).toFixed(1)+' '+yy(v).toFixed(1)).join('');
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc($('#c2-title').textContent)}">`;
+  const tx0=x(N-6)-iw/T/2,fx0=x(N)-iw/T/2;
+  s+=`<rect x="${tx0}" y="${PT}" width="${fx0-tx0}" height="${ih}" fill="var(--wash)"/><text x="${tx0+6}" y="${PT+14}" class="lbl">Held-out test</text>`;
+  s+=`<line x1="${fx0}" x2="${fx0}" y1="${PT}" y2="${PT+ih}" stroke="var(--ink-3)" stroke-dasharray="3 3"/><text x="${fx0+6}" y="${PT+14}" class="lbl b">Forecast →</text>`;
+  s+=yAxis(W,PL,PT,ih,max,isS?fmt$:fmtN);
+  s+=`<path d="${band.map((b,i)=>(i?'L':'M')+x(N+i).toFixed(1)+' '+yy(b[1]).toFixed(1)).join('')}${band.slice().reverse().map((b,i)=>'L'+x(N+5-i).toFixed(1)+' '+yy(b[0]).toFixed(1)).join('')}Z" fill="var(--spruce)" fill-opacity=".16"/>`;
+  s+=`<path d="${path(y,0)}" fill="none" stroke="var(--ink-2)" stroke-width="2" stroke-linejoin="round"/>`;
+  s+=`<path d="${path([y[N-7],...pick.pr],N-7)}" fill="none" stroke="var(--spruce)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  s+=`<path d="${path([y[N-1],...B.fc],N-1)}" fill="none" stroke="var(--spruce)" stroke-width="2.5"/>`;
+  B.fc.forEach((v,i)=>s+=`<circle cx="${x(N+i)}" cy="${yy(v)}" r="4" fill="var(--spruce)" stroke="var(--sheet)" stroke-width="2"/>`);
+  s+=`<text x="${x(T-1)}" y="${yy(band[5][1])-8}" text-anchor="end" class="lbl b">${f(mean(B.fc))}/mo</text>`;
+  const pk=y.indexOf(Math.max(...y));s+=`<text x="${x(pk)+8}" y="${yy(y[pk])+4}" class="lbl">${mShort(A.kmin+pk)} ${f(y[pk])}</text>`;
+  for(let i=0;i<T;i++){const k=A.kmin+i;let t=`<b>${mLabel(k)}</b><br>`;
+    if(i<N)t+=`Actual: ${f(y[i])}`+(i>=N-6?`<br>${esc(pick.name)} predicted: ${f(pick.pr[i-N+6])}`:'');
+    else{const j=i-N;t+=`Forecast: ${f(B.fc[j])}<br>Range: ${f(band[j][0])} – ${f(band[j][1])}`;}
+    s+=`<rect x="${x(i)-iw/T/2}" y="${PT}" width="${iw/T}" height="${ih}" fill="transparent" data-tip="${esc(t)}"/>`;}
+  s+=xTicks(A.kmin,T,x,Hh-8)+'</svg>';
+  $('#c2').innerHTML=s;bindTips($('#c2'));
+  $('#lg2').innerHTML=`<span><i class="ln" style="background:var(--ink-2)"></i>Actual</span><span><i class="dash"></i>${esc(pick.name)} on test months</span><span><i class="ln" style="background:var(--spruce);height:3px"></i>Forecast (${esc(B.win.name)})</span><span><i style="background:var(--spruce);opacity:.25"></i>Likely range</span>`;
+  const emax=Math.max(...B.res.map(m=>m.err));
+  $('#bake tbody').innerHTML=B.res.slice().sort((a,b)=>a.err-b.err).map(m=>`<tr class="model ${m===B.win?'win':''} ${m===pick?'pick':''}" data-m="${m.id}" tabindex="0"><td><b>${m.name}</b>${m===B.win?'<span class="best">Best</span>':''}</td><td>${m.how}</td><td class="n">${m.err.toFixed(1)}%</td><td><div class="mbar"><i style="width:${m.err/emax*100}%"></i></div></td></tr>`).join('');
+  $$('#bake tr.model').forEach(tr=>{const go=()=>{ST.pick=tr.dataset.m;renderForecast(A);};tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});
+  const hwC=B.res.find(m=>m.id==='hw'),hwO=other.res.find(m=>m.id==='hw'),cleanB=ST.clean?B:other,rawB=ST.clean?other:B;
+  const avg=B.res.find(m=>m.id==='avg12');
+  $('#lessons').innerHTML=[
+    [`Cleaning mattered more than the model`,`Best error on raw data: ${rawB.win.err.toFixed(1)}%. On cleaned data: ${cleanB.win.err.toFixed(1)}%. Holt-Winters went from ${(ST.clean?hwO:hwC).err.toFixed(1)}% to ${(ST.clean?hwC:hwO).err.toFixed(1)}%. It learned the bad months as a pattern and repeated them.`],
+    [`Simple beat complex`,`${B.win.name} won. VADOC ${isS?'spending':'ordering'} has no strong yearly pattern, so Holt-Winters and copying last year (${B.res.find(m=>m.id==='snaive').err.toFixed(1)}% error) both lose.`],
+    [`Honest limits`,`Part of the upward line comes from the second file sampling more lines per month. The 12-month average, which uses only second-file months, lands within ${Math.abs(avg.err-B.win.err).toFixed(1)} points, so the forecast level holds either way. Dollar amounts are sample-scale, not VADOC's full budget.`],
+  ].map(([t,b])=>`<div class="ex"><b>${t}</b><span>${b}</span></div>`).join('');
+  const sp=bake(A.S.clean,6),od=bake(A.S.ordClean,6),tot=sp.fc.reduce((a,b)=>a+b,0),e=sp.win.err/100,k0=A.kmax+1;
+  const supAmt=A.per.reduce((s,p)=>s+p.supAmt,0),roll=A.S.rollup.reduce((a,b)=>a+b,0);
+  $('#hero').innerHTML=`
+   <div class="big"><span class="label">Spend forecast, ${MON[k0%12]}–${MON[(k0+5)%12]} ${Math.floor((k0+5)/12)}</span><span class="v">${fmt$(tot)}</span><p>About ${fmt$(mean(sp.fc))} a month. Likely range ${fmt$(tot*(1-e))} to ${fmt$(tot*(1+e))}.</p></div>
+   <div class="big"><span class="label">Orders expected</span><span class="v">${fmtN(od.fc.reduce((a,b)=>a+b,0))}</span><p>About ${fmtN(mean(od.fc))} orders a month (${od.win.err.toFixed(1)}% test error).</p></div>
+   <div class="big warn"><span class="label">What raw totals overstate</span><span class="v">${fmt$(supAmt+roll)}</span><p>${fmt$(supAmt)} of duplicate order copies plus a ${fmt$(roll)} annual order booked in one month.</p></div>`;
+}
+
+/* ---------- 6 DATA QUALITY ---------- */
+function renderQuality(A){
+  const {per,S,N,kmin,src}=A, nf=src.files.length;
+  $('#f-rows').textContent=`${fmtN(src.rows.length)} lines · ${nf} files`;
+  $('#h1-title').textContent=`${nf===2?'Both files':nf+' files'} loaded: ${fmtN(src.rows.length)} order lines across ${N} months`;
+  const supAmt=per.reduce((s,p)=>s+p.supAmt,0),supN=per.reduce((s,p)=>s+p.sup,0),roll=S.rollup.reduce((a,b)=>a+b,0),clean=A.total-supAmt;
+  $('#stats1').innerHTML=[
+    [fmtN(src.rows.length),'order lines, '+per.map(p=>fmtN(p.n)).join(' + ')],
+    [N,'months, '+mLabel(A.kmin)+' to '+mLabel(A.kmax)],
+    [fmt$(supAmt),`counted twice (${pct(supAmt/A.total)} of recorded spend)`],
+    [fmt$(clean),'clean spend for reporting','go']
+  ].map(([v,s,c])=>`<div class="stat ${c||''}"><span class="v">${v}</span><span class="s">${s}</span></div>`).join('');
+  const W=640,H=230,PL=44,PT=12,PB=26,iw=W-PL-10,ih=H-PT-PB;
+  const tot=Array.from({length:N},(_,i)=>S.lines.reduce((s,f)=>s+f[i],0)),max=niceMax(Math.max(...tot));
+  const bw=iw/N,x=i=>PL+i*bw+bw/2,cols=['var(--old)','var(--spruce)','var(--amber-fill)'];
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Order lines per month by file">${yAxis(W,PL,PT,ih,max,v=>fmtN(v))}`;
+  for(let i=0;i<N;i++){let y0=PT+ih;S.lines.forEach((f,fi)=>{if(!f[i])return;const h=ih*f[i]/max;y0-=h;
+    s+=`<rect x="${PL+i*bw+1}" y="${y0}" width="${Math.max(bw-2,1)}" height="${h}" rx="2" fill="${cols[fi]}" data-tip="<b>${mLabel(kmin+i)}</b><br>${fmtN(f[i])} lines from ${esc(src.files[fi])}"/>`;});}
+  s+=xTicks(kmin,N,x,H-6)+'</svg>';
+  $('#c1').innerHTML=s;bindTips($('#c1'));
+  $('#lg1').innerHTML=src.files.map((f,i)=>`<span><i style="background:${cols[i]}"></i>${esc(f)} (${fmtN(per[i].n)} lines)</span>`).join('');
+  const raw=A.total,steps=[
+    {t:'Recorded in eVA',s:'Both files, every line',v:raw,from:0,c:'var(--old)'},
+    {t:'Older copies of amended orders',s:`${fmtN(supN)} lines restated in a later −V version`,v:-supAmt,from:raw-supAmt,c:'var(--amber-fill)'},
+    {t:'Clean spend for reports',s:'Every report on this page',v:clean,from:0,c:'var(--spruce)'},
+    {t:'One-time annual order',s:'Kept in reports, left out of the forecast',v:-roll,from:clean-roll,c:'var(--amber-fill)'}];
+  $('#water').innerHTML=steps.map(st=>`<div class="wrow"><div>${st.t}<small>${st.s}</small></div><div class="tr"><i style="left:${st.from/raw*100}%;width:${Math.abs(st.v)/raw*100}%;background:${st.c}"></i></div><div class="amt">${fmt$(st.v)}</div></div>`).join('');
+  $('#explain').innerHTML=A.flagged.map(({r,sib})=>{
+    let what,why;
+    if(r.sup&&sib){what=`Superseded: ${esc(r.v)}, ${mLabel(r.k)}`;why=`Entered as ${fmtN(r.q||0)} × ${fmtP(r.up||0)} = <b>${fmt$(r.a)}</b>. Version ${sib.ver} of the same order line changed it to ${fmtN(sib.q||0)} × ${fmtP(sib.up||0)} = ${fmtP(sib.a)}. The old copy was still being counted.`;}
+    else{what=`One-time annual order: ${esc(r.v)}, ${mLabel(r.k)}`;why=`<b>${fmt$(r.a)}</b> on a single line. ${r.desc&&/blanket/i.test(r.desc)?'An annual blanket order that logs a whole year of orders in one month.':'Kept out of the forecast so one month does not distort the pattern.'}`;}
+    return `<div class="ex"><b>${what}</b><span>${why}</span>${r.desc?`<span class="q">“${esc(r.desc.length>150?r.desc.slice(0,150)+'…':r.desc)}”</span>`:''}</div>`;}).join('');
+  $('#th-f0').textContent=src.files[0]||'File 1';$('#th-f1').textContent=src.files[1]||'File 2';
+  const cell=(i,fn)=>per[i]?fn(per[i],i):'—';
+  const dens=per.map(p=>p.n/Math.max(p.months.size,1));
+  const rows=[
+    ['Rows loaded',p=>fmtN(p.n),'pass','All rows from both files'],
+    ['Ordered date usable',p=>pct((p.n-p.bad)/p.n)+(p.us&&p.iso?` <small>(${fmtN(p.us)} MM/DD/YYYY + ${fmtN(p.iso)} YYYY-MM-DD)</small>`:''),per.some(p=>p.us&&p.iso)?'fix':'pass',per.some(p=>p.us&&p.iso)?'Mixed formats, both parsed':'One format'],
+    ['Same order number in both files',()=>'',A.cross<=5?'pass':'fix',`${fmtN(A.cross)} shared, no double count`],
+    ['Older copies of amended orders',p=>`${fmtN(p.sup)} lines, ${fmt$(p.supAmt)}`,'fix','Removed: keep latest version'],
+    ['Single lines over $1M',(p,i)=>fmtN(src.rows.filter(r=>r.f===i&&r.a>=1e6).length),'fix','Explained and handled'],
+    ['Vendor name spellings',()=>'','fix',`${fmtN(A.rawVendorNames)} spellings merged into ${fmtN(A.vendors.length)} vendors`],
+    ['Lines per month (sample density)',(p,i)=>fmtN(dens[i]),'note','Compare across files with per-line averages'],
+    ['Requisition date filled',p=>pct(p.req/p.n),per.some(p=>p.req/p.n<.5)?'note':'pass','Gap in the second file'],
+    ['SWAM fields filled',p=>pct(p.sw/p.n),per.some(p=>p.sw/p.n<.5)?'note':'pass','SWAM shares show data coverage'],
+  ];
+  $('#checks tbody').innerHTML=rows.map(([t,fn,tg,res])=>`<tr><td>${t}</td><td class="data">${cell(0,fn)}</td><td class="data">${cell(1,fn)}</td><td><span class="tag ${tg}">${tg==='pass'?'Pass':tg==='fix'?'Fixed':'Note'}</span> ${res}</td></tr>`).join('');
+}
+
+/* ---------- wiring ---------- */
+let A, cur=1; const NV=6;
+function renderAll(){renderQuality(A);renderOverview(A);renderCategory(A);renderSwam(A);renderVendors(A);renderForecast(A);}
+function show(n){cur=Math.max(1,Math.min(NV,n));$$('.view').forEach(v=>v.hidden=v.id!=='v'+cur);
+  $$('.tab').forEach(t=>{if(+t.dataset.v===cur)t.setAttribute('aria-current','step');else t.removeAttribute('aria-current');});
+  $('#prev').disabled=cur===1;$('#next').disabled=cur===NV;try{history.replaceState(null,'','#'+cur);}catch(e){}}
+$$('.tab').forEach(t=>t.onclick=()=>show(+t.dataset.v));
+$('#prev').onclick=()=>show(cur-1);$('#next').onclick=()=>show(cur+1);
+document.addEventListener('keydown',e=>{if(e.target.closest('input,button,tr'))return;if(e.key==='ArrowRight')show(cur+1);if(e.key==='ArrowLeft')show(cur-1);});
+$$('[data-measure]').forEach(b=>b.onclick=()=>{ST.measure=b.dataset.measure;ST.pick=null;$$('[data-measure]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderForecast(A);});
+$$('[data-clean]').forEach(b=>b.onclick=()=>{ST.clean=+b.dataset.clean;ST.pick=null;$$('[data-clean]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderForecast(A);});
+$('#file').onchange=async e=>{const fl=[...e.target.files];if(!fl.length)return;$('#status').textContent='Reading '+fl.length+' file(s)…';
+  try{const list=await Promise.all(fl.map(async f=>({name:f.name,text:await f.text()})));A=analyze(fromCSVs(list));CAT.sel=null;renderAll();
+    $('#status').textContent=`Re-ran on ${fl.map(f=>f.name).join(' + ')}: ${fmtN(A.src.rows.length)} rows.`;}
+  catch(err){$('#status').textContent='Could not read: '+err.message;}};
+A=analyze(fromEmbedded(JSON.parse($('#data').textContent)));
+renderAll();show(+(location.hash||'#1').slice(1)||1);
+})();
+</script>
+</body>
+</html>
